@@ -1,15 +1,14 @@
-'use client'; // <-- Add this at the very top
+'use client';
 
-import { useState } from 'react'; // <-- Import useState
-import { SignInButton, SignUpButton, UserButton } from '@clerk/nextjs';
-import { useUser } from '@clerk/nextjs'; // <-- Import useUser hook
+import { useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
-import { Code, Users, Zap, Shield, Globe, Rocket, Coffee, Menu, X } from 'lucide-react'; // <-- Import Menu and X icons
+import { Code, Users, Zap, Shield, Globe, Rocket, Coffee, Menu, X, LogOut } from 'lucide-react';
 import ProductShowcase from '@/components/ProductShowcase';
 
 export default function Home() {
-  const { user } = useUser(); // <-- Get user data with the hook
-  const [isMenuOpen, setIsMenuOpen] = useState(false); // <-- State for the menu
+  const { user, logout } = useAuth();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900">
@@ -52,22 +51,31 @@ export default function Home() {
               >
                 Dashboard
               </Link>
-              <div className="mt-2 md:mt-0">
-                <UserButton afterSignOutUrl="/" />
+              <div className="flex items-center space-x-2 mt-2 md:mt-0">
+                <span className="text-white text-sm">{user.name}</span>
+                <button
+                  onClick={() => logout()}
+                  className="p-2 rounded-full bg-gray-700 hover:bg-gray-600 text-white transition"
+                  title="Logout"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
               </div>
             </>
           ) : (
             <>
-              <SignInButton mode="modal">
-                <button className="w-full bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white font-medium transition md:w-auto">
-                  Sign In
-                </button>
-              </SignInButton>
-              <SignUpButton mode="modal">
-                <button className="w-full bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white font-medium transition md:w-auto">
-                  Get Started
-                </button>
-              </SignUpButton>
+              <Link
+                href="/sign-in"
+                className="w-full text-center bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white font-medium transition md:w-auto"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/sign-up"
+                className="w-full text-center bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg text-white font-medium transition md:w-auto"
+              >
+                Get Started
+              </Link>
             </>
           )}
         </div>
@@ -83,11 +91,12 @@ export default function Home() {
             The ultimate online IDE for Data Structures and Algorithms with instant execution and sharing code link
           </p>
           {!user && (
-            <SignUpButton mode="modal">
-              <button className="bg-blue-600 hover:bg-blue-700 px-8 py-4 rounded-lg text-white text-lg font-semibold transition transform hover:scale-105">
-                Start Coding for Free
-              </button>
-            </SignUpButton>
+            <Link
+              href="/sign-up"
+              className="inline-block bg-blue-600 hover:bg-blue-700 px-8 py-4 rounded-lg text-white text-lg font-semibold transition transform hover:scale-105"
+            >
+              Start Coding for Free
+            </Link>
           )}
           {user && (
             <Link
@@ -161,11 +170,12 @@ export default function Home() {
             Join developers who trust Codelinkr for their coding projects.
           </p>
           {!user && (
-            <SignUpButton mode="modal">
-              <button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 px-8 py-4 rounded-lg text-white text-lg font-semibold transition transform hover:scale-105">
-                Create Free Account
-              </button>
-            </SignUpButton>
+            <Link
+              href="/sign-up"
+              className="inline-block bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 px-8 py-4 rounded-lg text-white text-lg font-semibold transition transform hover:scale-105"
+            >
+              Create Free Account
+            </Link>
           )}
         </div>
       </div>

@@ -1,11 +1,10 @@
 'use client';
 
-import { useUser } from '@clerk/nextjs';
+import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Editor from '@monaco-editor/react';
 import { supabase } from '@/lib/supabase';
-import { UserButton } from '@clerk/nextjs';
 import {
   Play,
   Share,
@@ -17,6 +16,8 @@ import {
   ChevronUp,
   ChevronDown,
   TextCursorInput,
+  Send,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback } from 'react';
@@ -35,7 +36,7 @@ type Project = {
 };
 
 export default function IDEPage() {
-  const { user } = useUser();
+  const { user } = useAuth();
   const params = useParams();
   const router = useRouter();
   const projectId = params.id as string;
@@ -57,6 +58,143 @@ export default function IDEPage() {
   const [hasEditPermission, setHasEditPermission] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
+
+  // Helper function to get template code for different languages
+  const getLanguageTemplate = (lang: string) => {
+    const templates = {
+      javascript: `// Welcome to Codelinkr IDE - JavaScript
+console.log("Hello, World!");
+
+// Example: Array operations
+const numbers = [1, 2, 3, 4, 5];
+console.log("Array:", numbers);
+console.log("Sum:", numbers.reduce((a, b) => a + b, 0));
+
+// Write your JavaScript solution here
+function solve() {
+    // Example: Find maximum number in array
+    const arr = [64, 34, 25, 12, 22, 11, 90];
+    console.log("Max number:", Math.max(...arr));
+    
+    // Your code here
+}
+
+solve();`,
+      python: `# Welcome to Codelinkr IDE - Python
+print("Hello, World!")
+
+# Example: List operations
+numbers = [1, 2, 3, 4, 5]
+print(f"List: {numbers}")
+print(f"Sum: {sum(numbers)}")
+
+# Write your Python solution here
+def solve():
+    # Example: Find maximum number in list
+    arr = [64, 34, 25, 12, 22, 11, 90]
+    print(f"Max number: {max(arr)}")
+    
+    # Your code here
+    pass
+
+solve()`,
+      java: `// Welcome to Codelinkr IDE - Java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, World!");
+        
+        // Example: Array operations
+        int[] numbers = {1, 2, 3, 4, 5};
+        System.out.println("Array: " + Arrays.toString(numbers));
+        System.out.println("Sum: " + Arrays.stream(numbers).sum());
+        
+        // Call your solution
+        solve();
+    }
+    
+    public static void solve() {
+        // Example: Find maximum number in array
+        int[] arr = {64, 34, 25, 12, 22, 11, 90};
+        int max = Arrays.stream(arr).max().orElse(0);
+        System.out.println("Max number: " + max);
+        
+        // Your code here
+    }
+}`,
+      cpp: `// Welcome to Codelinkr IDE - C++
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <numeric>
+using namespace std;
+
+int main() {
+    cout << "Hello, World!" << endl;
+    
+    // Example: Vector operations
+    vector<int> numbers = {1, 2, 3, 4, 5};
+    cout << "Vector size: " << numbers.size() << endl;
+    cout << "Sum: " << accumulate(numbers.begin(), numbers.end(), 0) << endl;
+    
+    // Call your solution
+    solve();
+    
+    return 0;
+}
+
+void solve() {
+    // Example: Find maximum number in vector
+    vector<int> arr = {64, 34, 25, 12, 22, 11, 90};
+    int maxNum = *max_element(arr.begin(), arr.end());
+    cout << "Max number: " << maxNum << endl;
+    
+    // Your code here
+}`,
+      c: `// Welcome to Codelinkr IDE - C
+#include <stdio.h>
+#include <stdlib.h>
+
+int main() {
+    printf("Hello, World!\\n");
+    
+    // Example: Array operations
+    int numbers[] = {1, 2, 3, 4, 5};
+    int size = sizeof(numbers) / sizeof(numbers[0]);
+    printf("Array size: %d\\n", size);
+    
+    int sum = 0;
+    for (int i = 0; i < size; i++) {
+        sum += numbers[i];
+    }
+    printf("Sum: %d\\n", sum);
+    
+    // Call your solution
+    solve();
+    
+    return 0;
+}
+
+void solve() {
+    // Example: Find maximum number in array
+    int arr[] = {64, 34, 25, 12, 22, 11, 90};
+    int size = sizeof(arr) / sizeof(arr[0]);
+    int max = arr[0];
+    
+    for (int i = 1; i < size; i++) {
+        if (arr[i] > max) {
+            max = arr[i];
+        }
+    }
+    
+    printf("Max number: %d\\n", max);
+    
+    // Your code here
+}`
+    };
+    return templates[lang as keyof typeof templates] || templates.javascript;
+  };
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Gemini state
@@ -69,6 +207,16 @@ export default function IDEPage() {
   const [activeMobilePanel, setActiveMobilePanel] = useState<'input' | 'output' | 'gemini'>('input');
 
   // State for vertical panel resizing
+  
+  // Submission state
+  const [showSubmissionModal, setShowSubmissionModal] = useState(false);
+  const [batches, setBatches] = useState<any[]>([]);
+  const [submissionData, setSubmissionData] = useState({
+    title: '',
+    batchId: '',
+    commitMessage: ''
+  });
+  const [submitting, setSubmitting] = useState(false);
   const [panelHeights, setPanelHeights] = useState([25, 45, 30]); // [input, output, gemini] percentages
   const [isDraggingPanel, setIsDraggingPanel] = useState<number | null>(null); // index of divider being dragged
   const rightPanelRef = useRef<HTMLDivElement>(null);
@@ -91,31 +239,38 @@ export default function IDEPage() {
 
   const loadProject = useCallback(async () => {
     try {
-      const { data, error } = await supabase
-        .from('projects')
-        .select('*')
-        .eq('id', projectId)
-        .single();
+      // Check if projectId is a valid language, otherwise use default
+      const validLanguages = ['javascript', 'python', 'java', 'cpp', 'c'];
+      const selectedLanguage = validLanguages.includes(projectId) ? projectId : 'javascript';
+      
+      setLanguage(selectedLanguage);
+      
+      // For now, just initialize with default values
+      // In the new system, IDE works as a general editor
+      const defaultProject: Project = {
+        id: projectId,
+        title: `New ${selectedLanguage.charAt(0).toUpperCase() + selectedLanguage.slice(1)} Project`,
+        code: getLanguageTemplate(selectedLanguage),
+        language: selectedLanguage,
+        version: '1',
+        user_id: user?.id || '',
+        is_public: false,
+        share_token: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
 
-      if (error) {
-        console.error('Error loading project:', error);
-        router.push('/dashboard');
-        return;
-      }
+      setProject(defaultProject);
+      setCode(defaultProject.code);
+      setVersion('1');
 
-      setProject(data);
-      setCode(data.code);
-      setLanguage(data.language);
-      setVersion(data.version);
+      // In the new system, students can always edit (for submissions)
+      setIsOwner(true);
+      setHasEditPermission(true);
 
-      // Check permissions
-      const isProjectOwner = data.user_id === user?.id;
-      setIsOwner(isProjectOwner);
-      setHasEditPermission(isProjectOwner); // For now, only owners can edit
-
-      if (data.share_token) {
-        setShareUrl(`${process.env.NEXT_PUBLIC_APP_URL}/shared/${data.share_token}`);
-      }
+      // Generate a share token for this session
+      const sessionToken = Math.random().toString(36).substring(2, 15);
+      setShareUrl(`${process.env.NEXT_PUBLIC_APP_URL}/shared/${sessionToken}`);
     } catch (error) {
       console.error('Error loading project:', error);
       router.push('/dashboard');
@@ -255,6 +410,93 @@ export default function IDEPage() {
       setCode(geminiResponse.newCode);
       setGeminiResponse(null);
     }
+  };
+
+  // Language change handler
+  const handleLanguageChange = (newLanguage: string) => {
+    setLanguage(newLanguage);
+    setCode(getLanguageTemplate(newLanguage));
+    // Update project title to reflect new language
+    if (project) {
+      const newTitle = `New ${newLanguage.charAt(0).toUpperCase() + newLanguage.slice(1)} Project`;
+      setProject({ ...project, title: newTitle, language: newLanguage });
+    }
+  };
+
+  // Available programming languages
+  const availableLanguages = [
+    { value: 'javascript', label: 'JavaScript' },
+    { value: 'python', label: 'Python' },
+    { value: 'java', label: 'Java' },
+    { value: 'cpp', label: 'C++' },
+    { value: 'c', label: 'C' },
+  ];
+
+  // Submission functions
+  const fetchBatches = async () => {
+    try {
+      const response = await fetch('/api/batches', {
+        credentials: 'include'
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setBatches(data.batches);
+      }
+    } catch (error) {
+      console.error('Failed to fetch batches:', error);
+    }
+  };
+
+  const handleSubmission = async () => {
+    if (!submissionData.title || !submissionData.batchId) {
+      alert('Please fill in all required fields');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch('/api/submissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          title: submissionData.title,
+          code,
+          language,
+          batchId: submissionData.batchId,
+          commitMessage: submissionData.commitMessage
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        alert('Code submitted successfully! Your submission will be evaluated by AI.');
+        setShowSubmissionModal(false);
+        setSubmissionData({ title: '', batchId: '', commitMessage: '' });
+        router.push('/submissions');
+      } else {
+        const error = await response.json();
+        alert(error.error || 'Submission failed');
+      }
+    } catch (error) {
+      console.error('Submission error:', error);
+      alert('Submission failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTurnIn = () => {
+    if (!user || user.role !== 'student') {
+      alert('Only students can submit code');
+      return;
+    }
+    
+    fetchBatches();
+    setShowSubmissionModal(true);
   };
 
   // Resizing logic for main panels
@@ -434,6 +676,25 @@ export default function IDEPage() {
     </div>
   );
 
+  // Check authentication first
+  if (!user) {
+    window.location.href = `/sign-in?redirect=/ide/${projectId}`;
+    return (
+      <main className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
+        <div className="text-xl">Redirecting to login...</div>
+      </main>
+    );
+  }
+
+  // Show loading state while project is being loaded
+  if (!project) {
+    return (
+      <main className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
+        <div className="text-xl">Loading IDE...</div>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-gray-900 text-white p-0 font-sans">
       <div className="flex flex-col h-screen" ref={containerRef}>
@@ -450,7 +711,18 @@ export default function IDEPage() {
               <div>
                 <h1 className="text-xl font-semibold">{project.title}</h1>
                 <div className="flex items-center space-x-2 text-sm text-gray-400">
-                  <span className="capitalize">{language}</span>
+                  <span>Language:</span>
+                  <select
+                    value={language}
+                    onChange={(e) => handleLanguageChange(e.target.value)}
+                    className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    {availableLanguages.map((lang) => (
+                      <option key={lang.value} value={lang.value}>
+                        {lang.label}
+                      </option>
+                    ))}
+                  </select>
                   {saving && <span>• Saving...</span>}
                   {!hasEditPermission && (
                     <span className="flex items-center space-x-1">
@@ -462,6 +734,16 @@ export default function IDEPage() {
             </div>
 
             <div className="flex items-center space-x-2">
+              {user?.role === 'student' && (
+                <button
+                  onClick={handleTurnIn}
+                  className="bg-purple-600 hover:bg-purple-700 px-3 py-2 rounded flex items-center space-x-2 transition text-sm"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>Turn In</span>
+                </button>
+              )}
+
               {isOwner && (
                 <button
                   onClick={() => setShowShareModal(true)}
@@ -481,7 +763,12 @@ export default function IDEPage() {
                 <span>{loading ? 'Running...' : 'Run'}</span>
               </button>
 
-              <UserButton afterSignOutUrl="/" />
+              <Link
+                href="/dashboard"
+                className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition"
+              >
+                Dashboard
+              </Link>
             </div>
           </div>
         </header>
@@ -698,6 +985,93 @@ export default function IDEPage() {
                   className="px-4 py-2 text-gray-400 hover:text-white transition"
                 >
                   Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Submission Modal */}
+        {showSubmissionModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="bg-gray-800 rounded-lg p-6 w-full max-w-md">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold">Submit Assignment</h2>
+                <button
+                  onClick={() => setShowSubmissionModal(false)}
+                  className="text-gray-400 hover:text-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Assignment Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={submissionData.title}
+                    onChange={(e) => setSubmissionData({ ...submissionData, title: e.target.value })}
+                    placeholder="e.g., Binary Search Implementation"
+                    className="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white placeholder-gray-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Select Batch *
+                  </label>
+                  <select
+                    value={submissionData.batchId}
+                    onChange={(e) => setSubmissionData({ ...submissionData, batchId: e.target.value })}
+                    className="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white"
+                  >
+                    <option value="">Choose a batch...</option>
+                    {batches.map((batch) => (
+                      <option key={batch.id} value={batch.id}>
+                        {batch.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Commit Message (optional)
+                  </label>
+                  <textarea
+                    value={submissionData.commitMessage}
+                    onChange={(e) => setSubmissionData({ ...submissionData, commitMessage: e.target.value })}
+                    placeholder="Describe your changes..."
+                    rows={3}
+                    className="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white placeholder-gray-400"
+                  />
+                </div>
+
+                <div className="bg-gray-700/50 rounded p-3 text-sm text-gray-300">
+                  <p className="font-medium mb-1">Submission Details:</p>
+                  <p>Language: <span className="text-white capitalize">{language}</span></p>
+                  <p>Lines of Code: <span className="text-white">{code.split('\n').length}</span></p>
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-3 mt-6">
+                <button
+                  onClick={() => setShowSubmissionModal(false)}
+                  className="px-4 py-2 text-gray-400 hover:text-white transition"
+                  disabled={submitting}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSubmission}
+                  disabled={submitting || !submissionData.title || !submissionData.batchId}
+                  className="px-6 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-purple-600/50 text-white rounded transition flex items-center space-x-2"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>{submitting ? 'Submitting...' : 'Submit Code'}</span>
                 </button>
               </div>
             </div>
