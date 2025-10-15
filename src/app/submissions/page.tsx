@@ -184,12 +184,6 @@ export default function Submissions() {
                   >
                     View Details
                   </Link>
-                  <Link
-                    href={`/ide/${submission.id}`}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
-                  >
-                    View Code
-                  </Link>
                 </div>
               </div>
             ))}

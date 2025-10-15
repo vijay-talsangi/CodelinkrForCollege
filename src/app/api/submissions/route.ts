@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { title, code, language, batchId, commitMessage } = await request.json();
+    const { title, code, language, batchId, commitMessage, originalSubmissionId } = await request.json();
 
     if (!title || !code || !language || !batchId) {
       return NextResponse.json(
@@ -26,21 +26,50 @@ export async function POST(request: NextRequest) {
     // Generate a unique share token
     const shareToken = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 
-    // Insert submission
-    const { data: submission, error } = await supabaseAdmin
-      .from('submissions')
-      .insert({
-        student_id: user.userId,
-        batch_id: batchId,
-        title,
-        code,
-        language,
-        commit_message: commitMessage,
-        status: 'submitted',
-        share_token: shareToken
-      })
-      .select()
-      .single();
+    let submission;
+    let error;
+
+    if (originalSubmissionId) {
+      // Update existing submission (resubmit)
+      const updateResult = await supabaseAdmin
+        .from('submissions')
+        .update({
+          title,
+          code,
+          language,
+          commit_message: commitMessage || `Resubmitted: ${title}`,
+          status: 'submitted',
+          ai_marks: null, // Reset AI marks for reevaluation
+          professor_marks: null, // Reset professor marks
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', originalSubmissionId)
+        .eq('student_id', user.userId) // Ensure student owns the submission
+        .select()
+        .single();
+      
+      submission = updateResult.data;
+      error = updateResult.error;
+    } else {
+      // Insert new submission
+      const insertResult = await supabaseAdmin
+        .from('submissions')
+        .insert({
+          student_id: user.userId,
+          batch_id: batchId,
+          title,
+          code,
+          language,
+          commit_message: commitMessage,
+          status: 'submitted',
+          share_token: shareToken
+        })
+        .select()
+        .single();
+      
+      submission = insertResult.data;
+      error = insertResult.error;
+    }
 
     if (error) {
       console.error('Database error:', error);

@@ -3,6 +3,7 @@
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import { LogOut, Code, Users, FileText, BookOpen, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 export default function Dashboard() {
   const { user, loading, logout } = useAuth();
@@ -189,6 +190,114 @@ function StudentDashboard({ user }: { user: any }) {
 }
 
 function ProfessorDashboard({ user }: { user: any }) {
+  const [stats, setStats] = useState({
+    totalBatches: 0,
+    pendingReviews: 0,
+    totalStudents: 0,
+    totalSubmissions: 0
+  });
+  const [batches, setBatches] = useState<any[]>([]);
+  const [recentSubmissions, setRecentSubmissions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreateBatch, setShowCreateBatch] = useState(false);
+  const [newBatch, setNewBatch] = useState({ name: '', description: '' });
+
+  // Fetch professor stats
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        
+        // Fetch stats
+        const statsResponse = await fetch('/api/professor/stats', {
+          credentials: 'include'
+        });
+        if (statsResponse.ok) {
+          const statsData = await statsResponse.json();
+          setStats(statsData.stats);
+        }
+
+        // Fetch batches
+        const batchesResponse = await fetch('/api/professor/batches', {
+          credentials: 'include'
+        });
+        if (batchesResponse.ok) {
+          const batchesData = await batchesResponse.json();
+          setBatches(batchesData.batches);
+        }
+
+        // Fetch recent submissions
+        const submissionsResponse = await fetch('/api/professor/submissions', {
+          credentials: 'include'
+        });
+        if (submissionsResponse.ok) {
+          const submissionsData = await submissionsResponse.json();
+          setRecentSubmissions(submissionsData.submissions);
+        }
+
+      } catch (error) {
+        console.error('Error fetching professor data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  const handleCreateBatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBatch.name.trim()) return;
+
+    try {
+      const response = await fetch('/api/professor/batches', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        credentials: 'include',
+        body: JSON.stringify(newBatch)
+      });
+
+      if (response.ok) {
+        // Refresh batches data
+        const batchesResponse = await fetch('/api/professor/batches', {
+          credentials: 'include'
+        });
+        if (batchesResponse.ok) {
+          const batchesData = await batchesResponse.json();
+          setBatches(batchesData.batches);
+        }
+
+        // Reset form and close modal
+        setNewBatch({ name: '', description: '' });
+        setShowCreateBatch(false);
+
+        // Refresh stats
+        const statsResponse = await fetch('/api/professor/stats', {
+          credentials: 'include'
+        });
+        if (statsResponse.ok) {
+          const statsData = await statsResponse.json();
+          setStats(statsData.stats);
+        }
+      } else {
+        alert('Failed to create batch');
+      }
+    } catch (error) {
+      console.error('Error creating batch:', error);
+      alert('Error creating batch');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-white text-xl">Loading dashboard...</div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="mb-8">
@@ -199,19 +308,19 @@ function ProfessorDashboard({ user }: { user: any }) {
       {/* Quick Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
         <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-          <div className="text-2xl font-bold text-blue-400">4</div>
+          <div className="text-2xl font-bold text-blue-400">{stats.totalBatches}</div>
           <div className="text-sm text-gray-400">Total Batches</div>
         </div>
         <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-          <div className="text-2xl font-bold text-green-400">12</div>
+          <div className="text-2xl font-bold text-green-400">{stats.pendingReviews}</div>
           <div className="text-sm text-gray-400">Pending Reviews</div>
         </div>
         <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-          <div className="text-2xl font-bold text-yellow-400">45</div>
+          <div className="text-2xl font-bold text-yellow-400">{stats.totalStudents}</div>
           <div className="text-sm text-gray-400">Total Students</div>
         </div>
         <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-          <div className="text-2xl font-bold text-purple-400">89</div>
+          <div className="text-2xl font-bold text-purple-400">{stats.totalSubmissions}</div>
           <div className="text-sm text-gray-400">Submissions</div>
         </div>
       </div>
@@ -220,80 +329,163 @@ function ProfessorDashboard({ user }: { user: any }) {
       <div className="mb-8">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-2xl font-bold text-white">My Batches</h3>
-          <button className="flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition">
+          <button 
+            onClick={() => setShowCreateBatch(true)}
+            className="flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
+          >
             <Plus className="h-4 w-4" />
             <span>Add Batch</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Sample Batch Cards */}
-          {[
-            { name: 'CSE Batch A - 2024', students: 25, pending: 3, description: 'Computer Science Engineering Batch A' },
-            { name: 'CSE Batch B - 2024', students: 23, pending: 5, description: 'Computer Science Engineering Batch B' },
-            { name: 'IT Batch - 2024', students: 20, pending: 2, description: 'Information Technology Batch' },
-            { name: 'Data Structures Lab', students: 30, pending: 2, description: 'Advanced Data Structures Laboratory' },
-          ].map((batch, index) => (
-            <div key={index} className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 hover:border-blue-500 transition cursor-pointer">
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="h-12 w-12 bg-blue-600 rounded-lg flex items-center justify-center">
-                  <BookOpen className="h-6 w-6 text-white" />
+        {batches.length === 0 ? (
+          <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-8 text-center">
+            <BookOpen className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+            <h4 className="text-lg font-medium text-white mb-2">No Batches Yet</h4>
+            <p className="text-gray-400 mb-4">Create your first batch to start managing student submissions</p>
+            <button 
+              onClick={() => setShowCreateBatch(true)}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition"
+            >
+              Create Batch
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {batches.map((batch) => (
+              <div key={batch.id} className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 hover:border-blue-500 transition cursor-pointer">
+                <div className="flex items-center space-x-3 mb-4">
+                  <div className="h-12 w-12 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <BookOpen className="h-6 w-6 text-white" />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-semibold text-white">{batch.name}</h4>
+                    <p className="text-sm text-gray-400">{batch.studentCount} Students</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-lg font-semibold text-white">{batch.name}</h4>
-                  <p className="text-sm text-gray-400">{batch.students} Students</p>
+                <p className="text-gray-400 mb-4">{batch.description || 'No description provided'}</p>
+                <div className="flex items-center justify-between">
+                  <div className="text-sm">
+                    <div className="text-gray-400">Pending: <span className="text-yellow-400">{batch.pendingCount}</span></div>
+                    <div className="text-gray-400">Completed: <span className="text-green-400">{batch.completedCount}</span></div>
+                    <div className="text-gray-400">Total: <span className="text-blue-400">{batch.totalSubmissions}</span></div>
+                  </div>
+                  <Link
+                    href={`/professor/batch/${batch.id}`}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition text-sm"
+                  >
+                    Manage
+                  </Link>
                 </div>
               </div>
-              <p className="text-gray-400 mb-4">{batch.description}</p>
-              <div className="flex items-center justify-between">
-                <div className="text-sm">
-                  <div className="text-gray-400">Pending Reviews: <span className="text-yellow-400">{batch.pending}</span></div>
-                  <div className="text-gray-400">Completed: <span className="text-green-400">{batch.students - batch.pending}</span></div>
-                </div>
-                <Link
-                  href={`/professor/batch/${index + 1}`}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition text-sm"
-                >
-                  Manage
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Recent Submissions */}
       <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6">
         <h3 className="text-xl font-semibold text-white mb-6">Recent Submissions</h3>
         <div className="space-y-4">
-          {[
-            { student: 'John Doe', assignment: 'Binary Search Implementation', batch: 'CSE Batch A - 2024', time: '2 hours ago', status: 'pending' },
-            { student: 'Jane Smith', assignment: 'Sorting Algorithms', batch: 'CSE Batch B - 2024', time: '4 hours ago', status: 'reviewed' },
-            { student: 'Mike Johnson', assignment: 'Linked List Operations', batch: 'IT Batch - 2024', time: '1 day ago', status: 'completed' },
-          ].map((submission, index) => (
-            <div key={index} className="flex items-center justify-between py-4 border-b border-gray-700 last:border-b-0">
-              <div>
-                <div className="text-white font-medium">{submission.student} - {submission.assignment}</div>
-                <div className="text-sm text-gray-400">{submission.batch} • {submission.time}</div>
-              </div>
-              <div className="flex items-center space-x-3">
-                <span className={`px-3 py-1 text-xs rounded-full ${
-                  submission.status === 'pending' 
-                    ? 'bg-yellow-600 text-yellow-100' 
-                    : submission.status === 'reviewed'
-                    ? 'bg-blue-600 text-blue-100'
-                    : 'bg-green-600 text-green-100'
-                }`}>
-                  {submission.status.charAt(0).toUpperCase() + submission.status.slice(1)}
-                </span>
-                <button className="text-blue-400 hover:text-blue-300 text-sm">
-                  Review
-                </button>
-              </div>
+          {recentSubmissions.length === 0 ? (
+            <div className="text-center py-8">
+              <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-400">No submissions yet</p>
             </div>
-          ))}
+          ) : (
+            recentSubmissions.map((submission) => (
+              <div key={submission.id} className="flex items-center justify-between py-4 border-b border-gray-700 last:border-b-0">
+                <div>
+                  <div className="text-white font-medium">{submission.studentName} - {submission.title}</div>
+                  <div className="text-sm text-gray-400">{submission.batchName} • {submission.timeAgo}</div>
+                  {submission.aiMarks !== null && (
+                    <div className="text-sm text-blue-400">AI Score: {submission.aiMarks}/10</div>
+                  )}
+                </div>
+                <div className="flex items-center space-x-3">
+                  <span className={`px-3 py-1 text-xs rounded-full ${
+                    submission.status === 'submitted' 
+                      ? 'bg-yellow-600 text-yellow-100' 
+                      : submission.status === 'reviewing'
+                      ? 'bg-blue-600 text-blue-100'
+                      : 'bg-green-600 text-green-100'
+                  }`}>
+                    {submission.status.charAt(0).toUpperCase() + submission.status.slice(1)}
+                  </span>
+                  <Link
+                    href={`/professor/submission/${submission.id}`}
+                    className="text-blue-400 hover:text-blue-300 text-sm"
+                  >
+                    Review
+                  </Link>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
+
+      {/* Create Batch Modal */}
+      {showCreateBatch && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-gray-800 border border-gray-700 rounded-lg p-6 w-full max-w-md">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold text-white">Create New Batch</h3>
+              <button
+                onClick={() => setShowCreateBatch(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            
+            <form onSubmit={handleCreateBatch} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Batch Name *
+                </label>
+                <input
+                  type="text"
+                  value={newBatch.name}
+                  onChange={(e) => setNewBatch({ ...newBatch, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="e.g., CSE Batch A - 2024"
+                  required
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Description
+                </label>
+                <textarea
+                  value={newBatch.description}
+                  onChange={(e) => setNewBatch({ ...newBatch, description: e.target.value })}
+                  className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Brief description of the batch"
+                  rows={3}
+                />
+              </div>
+              
+              <div className="flex items-center space-x-3 pt-4">
+                <button
+                  type="submit"
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg transition"
+                >
+                  Create Batch
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateBatch(false)}
+                  className="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-2 rounded-lg transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -57,7 +57,7 @@ CREATE TABLE submissions (
   code text NOT NULL,
   language text NOT NULL DEFAULT 'javascript',
   commit_message text,
-  status text CHECK (status IN ('pending', 'reviewed', 'completed')) DEFAULT 'pending',
+  status text CHECK (status IN ('submitted', 'reviewing', 'completed')) DEFAULT 'reviewing',
   ai_marks integer CHECK (ai_marks >= 0 AND ai_marks <= 10),
   professor_marks integer CHECK (professor_marks >= 0 AND professor_marks <= 10),
   professor_remarks text,

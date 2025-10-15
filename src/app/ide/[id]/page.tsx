@@ -308,23 +308,23 @@ void solve() {
   }, [project, hasEditPermission, code, language, version, projectId]);
 
   // Auto-save functionality
-  useEffect(() => {
-    if (project && hasEditPermission && code !== project.code) {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
+  // useEffect(() => {
+  //   if (project && hasEditPermission && code !== project.code) {
+  //     if (saveTimeoutRef.current) {
+  //       clearTimeout(saveTimeoutRef.current);
+  //     }
 
-      saveTimeoutRef.current = setTimeout(() => {
-        saveProject();
-      }, 1000); // Auto-save after 2 seconds of inactivity
-    }
+  //     saveTimeoutRef.current = setTimeout(() => {
+  //       saveProject();
+  //     }, 1000); // Auto-save after 2 seconds of inactivity
+  //   }
 
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-    };
-  }, [code, project, hasEditPermission, saveProject]);
+  //   return () => {
+  //     if (saveTimeoutRef.current) {
+  //       clearTimeout(saveTimeoutRef.current);
+  //     }
+  //   };
+  // }, [code, project, hasEditPermission, saveProject]);
 
   const handleRun = async () => {
     setLoading(true);

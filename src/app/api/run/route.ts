@@ -4,7 +4,12 @@ import axios from 'axios';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { code, language, version, stdin = '' } = body;
+    const { code, language, version, stdin = '', input = '' } = body;
+    
+    // Use input as stdin if provided (for compatibility with different payloads)
+    const finalStdin = stdin || input;
+
+    console.log('Received request body:', JSON.stringify(body, null, 2));
 
     if (!code) {
       return NextResponse.json({ error: 'Code is required' }, { status: 400 });
@@ -14,19 +19,54 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Language is required' }, { status: 400 });
     }
 
+    // Map language to appropriate version if not provided or invalid
+    const getDefaultVersion = (lang: string) => {
+      switch (lang.toLowerCase()) {
+        case 'java': return '15.0.2';
+        case 'python': return '3.10.0';
+        case 'javascript': return '18.15.0';
+        case 'cpp': return '10.2.0';
+        case 'c': return '10.2.0';
+        default: return undefined;
+      }
+    };
+
+    const finalVersion = version && version !== '1' ? version : getDefaultVersion(language);
+    
+    console.log('Original version:', version);
+    console.log('Final version after processing:', finalVersion);
+
     // Call Piston API to execute the code
     const apiUrl = process.env.RUNLINK;
+    
+    // Get appropriate file extension and name based on language
+    const getFileName = (lang: string) => {
+      switch (lang.toLowerCase()) {
+        case 'java': return 'Main.java';
+        case 'python': return 'main.py';
+        case 'javascript': return 'main.js';
+        case 'cpp': return 'main.cpp';
+        case 'c': return 'main.c';
+        default: return 'main';
+      }
+    };
+    
+    const payload = {
+      language,
+      version: finalVersion,
+      files: [{ name: getFileName(language), content: code }],
+      stdin: finalStdin,
+      args: [],
+      compile_timeout: 10000, // 10 seconds
+      run_timeout: 5000, // 5 seconds
+    };
+    
+    console.log('API URL:', apiUrl);
+    console.log('Payload:', JSON.stringify(payload, null, 2));
+    
     const response = await axios.post(
       apiUrl!,
-      {
-        language,
-        version,
-        files: [{ name: 'main', content: code }],
-        stdin,
-        args: [],
-        compile_timeout: 10000, // 10 seconds
-        run_timeout: 5000, // 5 seconds
-      },
+      payload,
       {
         timeout: 15000, // Overall request timeout
         headers: {
@@ -67,6 +107,8 @@ export async function POST(req: Request) {
     // Handle axios errors
     if (axios.isAxiosError(error) && error.response) {
       // The server responded with a status code outside the 2xx range
+      console.error('Piston API Error Response:', error.response.data);
+      console.error('Piston API Error Status:', error.response.status);
       return NextResponse.json(
         { error: `Server Error: ${error.response.status}`, details: error.response.data },
         { status: error.response.status }
