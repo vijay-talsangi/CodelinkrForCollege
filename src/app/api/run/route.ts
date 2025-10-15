@@ -9,7 +9,7 @@ export async function POST(req: Request) {
     // Use input as stdin if provided (for compatibility with different payloads)
     const finalStdin = stdin || input;
 
-    console.log('Received request body:', JSON.stringify(body, null, 2));
+    
 
     if (!code) {
       return NextResponse.json({ error: 'Code is required' }, { status: 400 });
@@ -33,8 +33,6 @@ export async function POST(req: Request) {
 
     const finalVersion = version && version !== '1' ? version : getDefaultVersion(language);
     
-    console.log('Original version:', version);
-    console.log('Final version after processing:', finalVersion);
 
     // Call Piston API to execute the code
     const apiUrl = process.env.RUNLINK;
@@ -61,8 +59,7 @@ export async function POST(req: Request) {
       run_timeout: 5000, // 5 seconds
     };
     
-    console.log('API URL:', apiUrl);
-    console.log('Payload:', JSON.stringify(payload, null, 2));
+    
     
     const response = await axios.post(
       apiUrl!,

@@ -263,12 +263,6 @@ export default function BatchManagePage() {
                           <span>{submission.timeAgo}</span>
                         </div>
                         <div>Language: <span className="text-blue-400">{submission.language}</span></div>
-                        {submission.ai_marks !== null && (
-                          <div>AI Score: <span className="text-green-400">{submission.ai_marks}/10</span></div>
-                        )}
-                        {submission.professor_marks !== null && (
-                          <div>Your Score: <span className="text-purple-400">{submission.professor_marks}/10</span></div>
-                        )}
                       </div>
                     </div>
 

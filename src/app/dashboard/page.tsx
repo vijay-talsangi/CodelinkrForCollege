@@ -135,7 +135,7 @@ function StudentDashboard({ user }: { user: any }) {
         </div>
 
         {/* Shared Projects */}
-        <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 hover:border-green-500 transition">
+        {/* <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 hover:border-green-500 transition">
           <div className="flex items-center space-x-3 mb-4">
             <div className="h-12 w-12 bg-green-600 rounded-lg flex items-center justify-center">
               <Users className="h-6 w-6 text-white" />
@@ -151,7 +151,7 @@ function StudentDashboard({ user }: { user: any }) {
           <button className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-3 px-4 rounded-lg transition">
             View Shared
           </button>
-        </div>
+        </div> */}
 
         {/* My Submissions */}
         <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 hover:border-purple-500 transition">
@@ -177,14 +177,14 @@ function StudentDashboard({ user }: { user: any }) {
       </div>
 
       {/* Recent Activity */}
-      <div className="mt-8 bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6">
+      {/* <div className="mt-8 bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6">
         <h3 className="text-xl font-semibold text-white mb-4">Recent Activity</h3>
         <div className="text-center py-8">
           <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
           <p className="text-gray-400">No recent submissions yet.</p>
           <p className="text-sm text-gray-500 mt-2">Start coding to see your activity here!</p>
         </div>
-      </div>
+      </div> */}
     </>
   );
 }

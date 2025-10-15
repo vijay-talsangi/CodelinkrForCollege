@@ -744,7 +744,7 @@ void solve() {
                 </button>
               )}
 
-              {isOwner && (
+              {/* {isOwner && (
                 <button
                   onClick={() => setShowShareModal(true)}
                   className="bg-green-600 hover:bg-green-700 px-3 py-2 rounded flex items-center space-x-2 transition text-sm"
@@ -752,7 +752,7 @@ void solve() {
                   <Share className="h-4 w-4" />
                   <span>Share</span>
                 </button>
-              )}
+              )} */}
 
               <button
                 onClick={handleRun}

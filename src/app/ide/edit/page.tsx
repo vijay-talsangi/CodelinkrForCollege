@@ -300,30 +300,19 @@ void solve() {
 
   const runCode = async () => {
     setLoading(true);
-    setOutput('Running code...');
-    
+    setActiveMobilePanel('output');
+    setPanelHeights(panelHeights[2] > 10 ? [25, 65, 10] : [25, 45, 30]);
     try {
-      const response = await fetch('/api/run', {
+      const res = await fetch('/api/run', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          code,
-          language,
-          input,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, language, version: '1', stdin: input }),
       });
-
-      const data = await response.json();
-      
-      if (data.success) {
-        setOutput(data.output || 'Code executed successfully with no output.');
-      } else {
-        setOutput(`Error: ${data.error || 'Failed to execute code'}`);
-      }
+      const data = await res.json();
+      setOutput(data.output || data.error);
     } catch (error) {
-      setOutput(`Error: ${error instanceof Error ? error.message : 'Failed to execute code'}`);
+      setOutput('Error executing code');
+      console.error('Execution error:', error);
     } finally {
       setLoading(false);
     }
@@ -474,42 +463,24 @@ void solve() {
 
   // AI Code Review with Gemini
   const askGemini = async () => {
-    if (!geminiQuery.trim()) {
-      setGeminiError('Please enter a question or request');
-      return;
-    }
-
     setGeminiLoading(true);
-    setGeminiError(null);
     setGeminiResponse(null);
-
+    setGeminiError(null);
     try {
-      const response = await fetch('/api/gemini', {
+      const res = await fetch('/api/gemini', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          code,
-          language,
-          query: geminiQuery,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, query: geminiQuery, language }),
       });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-      
-      if (data.success) {
-        setGeminiResponse(data.response);
+      const data = await res.json();
+      if (res.ok) {
+        setGeminiResponse(data);
       } else {
-        setGeminiError(data.error || 'Failed to get AI response');
+        setGeminiError(data.error || 'Failed to get response from Gemini.');
       }
     } catch (error) {
-      console.error('Gemini API error:', error);
-      setGeminiError('Failed to connect to AI service. Please try again.');
+      setGeminiError('Error communicating with Gemini.');
+      console.error('Gemini error:', error);
     } finally {
       setGeminiLoading(false);
     }
@@ -519,7 +490,6 @@ void solve() {
     if (geminiResponse?.newCode) {
       setCode(geminiResponse.newCode);
       setGeminiResponse(null);
-      setGeminiQuery('');
     }
   };
 
@@ -532,9 +502,9 @@ void solve() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900">
+    <div className="h-screen flex flex-col bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900">
       {/* Header */}
-      <header className="bg-gray-800/50 backdrop-blur-sm border-b border-gray-700">
+      <header className="bg-gray-800/50 backdrop-blur-sm border-b border-gray-700 flex-shrink-0">
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
@@ -597,14 +567,14 @@ void solve() {
       </header>
 
       {/* Main IDE Interface */}
-      <div className="flex-1 flex" ref={containerRef}>
+      <div className="flex-1 flex min-h-0" ref={containerRef}>
         {/* Code Editor */}
         <div 
           style={{ width: isMobile ? '100%' : `${editorWidth}%` }}
           className="relative"
         >
           <Editor
-            height="calc(100vh - 80px)"
+            height="100%"
             defaultLanguage={language}
             language={language}
             value={code}
@@ -632,7 +602,7 @@ void solve() {
         {/* Right Panel */}
         <div 
           style={{ width: isMobile ? '0%' : `${100 - editorWidth}%` }}
-          className={`flex flex-col bg-gray-800 ${isMobile ? 'hidden' : 'block'}`}
+          className={`flex flex-col bg-gray-800 min-h-0 ${isMobile ? 'hidden' : 'block'}`}
           ref={rightPanelRef}
         >
           {/* Input Panel */}
@@ -684,7 +654,7 @@ void solve() {
                 AI Assistant
               </h3>
             </div>
-            <div className="flex-1 flex flex-col p-4 bg-gray-800 overflow-hidden">
+            <div className="flex-1 flex flex-col p-4 bg-gray-800 min-h-0">
               <div className="flex space-x-2 mb-4">
                 <input
                   type="text"
@@ -692,7 +662,12 @@ void solve() {
                   onChange={(e) => setGeminiQuery(e.target.value)}
                   placeholder="Ask AI about your code..."
                   className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  onKeyPress={(e) => e.key === 'Enter' && askGemini()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      askGemini();
+                    }
+                  }}
                 />
                 <button
                   onClick={askGemini}
@@ -703,7 +678,7 @@ void solve() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-auto">
+              <div className="flex-1 overflow-y-auto min-h-0 pr-2 scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-800">
                 {geminiError && (
                   <div className="text-red-400 text-sm mb-4 p-3 bg-red-900/20 rounded">
                     {geminiError}
@@ -714,7 +689,7 @@ void solve() {
                   <div className="text-sm space-y-4">
                     <div>
                       <h4 className="text-blue-400 font-semibold mb-2">AI Analysis:</h4>
-                      <p className="text-gray-300 whitespace-pre-wrap">{geminiResponse.summary}</p>
+                      <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">{geminiResponse.summary}</p>
                     </div>
 
                     {geminiResponse.newCode && (
@@ -728,7 +703,7 @@ void solve() {
                             Apply Code
                           </button>
                         </div>
-                        <pre className="text-gray-300 bg-gray-900 p-3 rounded text-xs overflow-auto">
+                        <pre className="text-gray-300 bg-gray-900 p-3 rounded text-xs overflow-x-auto max-h-96 overflow-y-auto">
                           {geminiResponse.newCode}
                         </pre>
                       </div>
