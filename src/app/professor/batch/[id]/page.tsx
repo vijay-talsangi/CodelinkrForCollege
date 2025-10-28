@@ -4,7 +4,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Users, FileText, Clock, CheckCircle, AlertCircle, User, Calendar } from 'lucide-react';
+import { ArrowLeft, Users, FileText, Clock, CheckCircle, AlertCircle, User, Calendar, Download } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 interface BatchDetails {
   id: string;
@@ -119,6 +120,123 @@ export default function BatchManagePage() {
     }
   };
 
+  const downloadExcel = async () => {
+    try {
+      // Fetch detailed submission data with student information
+      const response = await fetch(`/api/professor/batch/${batchId}/export`, {
+        credentials: 'include'
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch export data');
+      }
+
+      const { submissionsGrouped, students } = await response.json();
+
+      // Create a new workbook
+      const workbook = XLSX.utils.book_new();
+
+      // Create summary sheet first
+      const summaryData = [{
+        'Batch Name': batch?.name || 'N/A',
+        'Description': batch?.description || 'N/A',
+        'Total Students': stats.totalStudents,
+        'Total Submissions': stats.totalSubmissions,
+        'Pending Review': stats.pendingSubmissions,
+        'Completed': stats.completedSubmissions,
+        'Average AI Score': stats.averageAiScore ? stats.averageAiScore.toFixed(2) : 'N/A',
+        'Average Professor Score': stats.averageProfessorScore ? stats.averageProfessorScore.toFixed(2) : 'N/A',
+        'Total Assignments': Object.keys(submissionsGrouped).length,
+        'Export Date': new Date().toLocaleString()
+      }];
+
+      const summarySheet = XLSX.utils.json_to_sheet(summaryData, { 
+        header: ['Batch Name', 'Description', 'Total Students', 'Total Submissions', 'Pending Review', 'Completed', 'Average AI Score', 'Average Professor Score', 'Total Assignments', 'Export Date']
+      });
+
+      summarySheet['!cols'] = [
+        { wch: 30 }, { wch: 40 }, { wch: 15 }, { wch: 18 }, 
+        { wch: 15 }, { wch: 12 }, { wch: 18 }, { wch: 22 }, 
+        { wch: 18 }, { wch: 20 }
+      ];
+
+      // Add summary sheet at the beginning
+      XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+
+      // Create a sheet for each assignment title
+      Object.keys(submissionsGrouped).sort().forEach(title => {
+        const assignmentSubmissions = submissionsGrouped[title];
+        
+        // Create array of data for this sheet
+        const sheetData = assignmentSubmissions.map((submission: any) => {
+          const studentInfo = students[submission.id] || {};
+          
+          return {
+            'Student Name': studentInfo.name || 'N/A',
+            'PRN': studentInfo.prn || 'N/A',
+            'Roll No': studentInfo.rollNo || 'N/A',
+            'AI Marks': submission.ai_marks !== null && submission.ai_marks !== undefined ? submission.ai_marks : 'Not Evaluated',
+            'Professor Marks': submission.professor_marks !== null && submission.professor_marks !== undefined ? submission.professor_marks : 'Not Graded',
+            'Status': submission.status.charAt(0).toUpperCase() + submission.status.slice(1),
+            'Submitted Date': new Date(submission.created_at).toLocaleDateString(),
+            'Language': submission.language.toUpperCase()
+          };
+        });
+
+        // If no submissions, add a placeholder row
+        if (sheetData.length === 0) {
+          sheetData.push({
+            'Student Name': 'No submissions',
+            'PRN': '-',
+            'Roll No': '-',
+            'AI Marks': '-',
+            'Professor Marks': '-',
+            'Status': '-',
+            'Submitted Date': '-',
+            'Language': '-'
+          });
+        }
+
+        // Create worksheet from data
+        const worksheet = XLSX.utils.json_to_sheet(sheetData);
+
+        // Set column widths
+        worksheet['!cols'] = [
+          { wch: 25 }, // Student Name
+          { wch: 15 }, // PRN
+          { wch: 10 }, // Roll No
+          { wch: 12 }, // AI Marks
+          { wch: 15 }, // Professor Marks
+          { wch: 12 }, // Status
+          { wch: 15 }, // Submitted Date
+          { wch: 12 }  // Language
+        ];
+
+        // Sanitize sheet name (Excel has limitations on sheet names: max 31 chars, no special chars)
+        let sanitizedTitle = title.substring(0, 31).replace(/[:\\\/\?\*\[\]]/g, '_');
+        
+        // Ensure unique sheet names
+        let finalSheetName = sanitizedTitle;
+        let counter = 1;
+        while (workbook.SheetNames.includes(finalSheetName)) {
+          finalSheetName = `${sanitizedTitle.substring(0, 28)}_${counter}`;
+          counter++;
+        }
+        
+        // Add worksheet to workbook
+        XLSX.utils.book_append_sheet(workbook, worksheet, finalSheetName);
+      });
+
+      // Generate Excel file and trigger download
+      const fileName = `${batch?.name.replace(/[:\\\/\?\*\[\]]/g, '_')}_Submissions.xlsx`;
+      XLSX.writeFile(workbook, fileName);
+
+    } catch (error) {
+      console.error('Error downloading Excel:', error);
+      alert('Failed to download Excel file. Please try again.');
+    }
+  };
+
   if (loading || dataLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900 flex items-center justify-center">
@@ -148,17 +266,27 @@ export default function BatchManagePage() {
       {/* Header */}
       <header className="bg-gray-800/50 backdrop-blur-sm border-b border-gray-700">
         <div className="container mx-auto px-6 py-4">
-          <div className="flex items-center space-x-4">
-            <Link
-              href="/dashboard"
-              className="text-gray-400 hover:text-white transition"
-            >
-              <ArrowLeft className="h-6 w-6" />
-            </Link>
-            <div>
-              <h1 className="text-2xl font-bold text-white">{batch?.name}</h1>
-              <p className="text-gray-400">{batch?.description}</p>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <Link
+                href="/dashboard"
+                className="text-gray-400 hover:text-white transition"
+              >
+                <ArrowLeft className="h-6 w-6" />
+              </Link>
+              <div>
+                <h1 className="text-2xl font-bold text-white">{batch?.name}</h1>
+                <p className="text-gray-400">{batch?.description}</p>
+              </div>
             </div>
+            
+            <button
+              onClick={downloadExcel}
+              className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition"
+            >
+              <Download className="h-5 w-5" />
+              <span>Download Excel</span>
+            </button>
           </div>
         </div>
       </header>
